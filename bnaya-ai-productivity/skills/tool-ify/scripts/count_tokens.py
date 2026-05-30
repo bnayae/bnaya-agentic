@@ -56,6 +56,8 @@ def main(argv=None) -> int:
         return 0
 
     if args.file:
+        if args.text is not None:
+            parser.error("pass either positional text or --file, not both")
         print(estimate_tokens(_read(args.file)))
         return 0
 

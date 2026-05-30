@@ -2,9 +2,15 @@
 """Run a generated test file and report pass/fail as machine-readable JSON.
 
 tool-ify uses this to decide whether an extracted script is equivalent to the
-prose it replaces. The test file is expected to define `test_*` functions and,
-when run directly, exercise them (raising on failure). This runner executes the
-file as a subprocess and reports the result.
+prose it replaces. The test file must define `test_*` functions and, when run
+directly, exercise them (printing per-test results and exiting non-zero on
+failure). The convention tool-ify generates is a `__main__` block that loops
+over the `test_*` functions and prints `ALL_PASS` at the end.
+
+This runner executes the file as a subprocess (so a crashing or failing test
+can never take down the runner) and always reports the result as JSON on
+stdout — including when the file is missing or unreadable, so the caller can
+branch programmatically and never has to parse a Python traceback.
 
 Usage:
     run_extraction_tests.py <path-to-test-file.py>
@@ -12,50 +18,22 @@ Usage:
 Output (stdout): JSON {"passed": bool, "returncode": int, "output": str}
 """
 import json
+import os
 import subprocess
 import sys
 
-# A small harness injected into test files that lack a __main__ block.
-# It discovers test_* functions and calls them, exiting non-zero on failure.
-_HARNESS = """
-if __name__ == "__main__" or True:
-    import sys as _sys
-    _failures = 0
-    for _name in sorted(list(globals().keys())):
-        if _name.startswith("test_") and callable(globals()[_name]):
-            try:
-                globals()[_name]()
-                print(f"PASS {_name}")
-            except Exception as _exc:
-                print(f"FAIL {_name}: {_exc}")
-                _failures += 1
-    if _failures:
-        _sys.exit(1)
-    print("ALL_PASS")
-"""
-
 
 def run_tests(test_path: str) -> dict:
-    with open(test_path) as f:
-        source = f.read()
-    # Only inject harness if the file has no if __name__ == "__main__" block
-    if '__name__ == "__main__"' not in source and "__name__ == '__main__'" not in source:
-        augmented = source + _HARNESS
-    else:
-        augmented = source
-
-    import tempfile, os
-    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as tmp:
-        tmp.write(augmented)
-        tmp_path = tmp.name
-    try:
-        proc = subprocess.run(
-            [sys.executable, tmp_path],
-            capture_output=True, text=True,
-        )
-    finally:
-        os.unlink(tmp_path)
-
+    if not os.path.isfile(test_path):
+        return {
+            "passed": False,
+            "returncode": 2,
+            "output": f"test file not found: {test_path}",
+        }
+    proc = subprocess.run(
+        [sys.executable, test_path],
+        capture_output=True, text=True,
+    )
     return {
         "passed": proc.returncode == 0,
         "returncode": proc.returncode,
