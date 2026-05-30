@@ -1,0 +1,11 @@
+{
+  "name": "bnaya-ai-productivity",
+  "version": "0.1.0",
+  "description": "Productivity tools for AI/agent development. Includes tool-ify, which converts deterministic skill/agent instructions into tested scripts to run faster and save tokens.",
+  "author": {
+    "name": "bnaya",
+    "email": "biz.bnaya@gmail.com"
+  },
+  "license": "MIT",
+  "keywords": ["skills", "agents", "productivity", "optimization", "tokens", "tooling"]
+}
